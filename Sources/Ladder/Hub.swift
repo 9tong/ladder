@@ -12,6 +12,8 @@ final class Hub: ObservableObject {
     @Published private(set) var revision = 0
     @Published var enabled: Bool { didSet { UserDefaults.standard.set(enabled, forKey: "enabled"); configureGate() } }
     @Published var reversed: Bool { didSet { UserDefaults.standard.set(reversed, forKey: "reversed") } }
+    /// 连续滚动，而不是一格一格地切换。
+    @Published var seamless: Bool { didSet { UserDefaults.standard.set(seamless, forKey: "seamless"); applyStyle() } }
     /// 手指走过触控板高度的多少算一格。
     @Published var travel: Double { didSet { UserDefaults.standard.set(travel, forKey: "travel") } }
 
@@ -29,6 +31,7 @@ final class Hub: ObservableObject {
         let d = UserDefaults.standard
         enabled = d.object(forKey: "enabled") as? Bool ?? true
         reversed = !simulated && d.bool(forKey: "reversed")
+        seamless = simulated ? CommandLine.arguments.contains("--scroll") : d.bool(forKey: "seamless")
         travel = d.object(forKey: "travel") as? Double ?? 0.34
         if !simulated { ladders = Self.load() }
         syncScreens()
@@ -106,9 +109,12 @@ final class Hub: ObservableObject {
             controllers.append(c)
             rails.append(RailPanel(controller: c))
         }
+        applyStyle()
         configureGate()
         revision += 1
     }
+
+    private func applyStyle() { controllers.forEach { $0.stage.climb.style = seamless ? .scroll : .step } }
 
     private func configureGate() {
         let on = enabled && WindowControl.trusted

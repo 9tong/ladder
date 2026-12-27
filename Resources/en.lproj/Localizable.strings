@@ -64,3 +64,8 @@
 "未能完成检查，请再试一次。" = "Couldn’t finish the check. Try again.";
 "切换 %d 次，画面正常。" = "Switched %d times. No flicker found.";
 "切换 %d 次，有 %d 次画面异常。" = "Switched %d times. Problems found in %d.";
+"滑动效果" = "Effect";
+"逐个切换" = "Step";
+"连续滚动" = "Continuous Scroll";
+"App 上下相接，像滚动一页长页面，停靠时带一点阻尼" = "Apps join into one long page, with a gentle catch as each one lands";
+"一次一个，画面微微后退再落位" = "One app at a time, pulling back slightly before it lands";

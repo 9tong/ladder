@@ -13,6 +13,9 @@ final class Stage: NSObject {
         let icon = CALayer()
         let title = CATextLayer()
         let shade = CALayer()       // 离开视线的一格渐渐变暗
+        /// 把窗口最上、最下一行的颜色向外延伸，填满菜单栏、程序坞和窗口圆角留下的空隙，连续滚动时上下才接得上。
+        let bleedTop = CALayer(), bleedBottom = CALayer()
+        var bleeds: ClosedRange<CGFloat>?       // 要填满的上下范围；nil 表示不需要
 
         func setup(_ slot: Slot, size: CGSize, scale: CGFloat) {
             bounds = CGRect(origin: .zero, size: size)
@@ -36,6 +39,7 @@ final class Stage: NSObject {
             title.frame = CGRect(x: 0, y: icon.frame.minY - 44, width: size.width, height: 28)
             placeholder.addSublayer(icon); placeholder.addSublayer(title)
             addSublayer(placeholder)
+            for b in [bleedTop, bleedBottom] { b.contentsGravity = .resize; b.isHidden = true; addSublayer(b) }
 
             image.contentsGravity = .resize
             image.isHidden = true
@@ -57,10 +61,27 @@ final class Stage: NSObject {
             image.isHidden = false
             shade.frame = frame
             placeholder.isHidden = true
+            extend(surface, frame)
             shadowPath = CGPath(roundedRect: frame, cornerWidth: 12, cornerHeight: 12, transform: nil)
+        }
+
+        private func extend(_ surface: IOSurface, _ frame: CGRect) {
+            guard let bleeds, frame.width >= bounds.width - 2 else { bleedTop.isHidden = true; bleedBottom.isHidden = true; return }
+            let inset: CGFloat = 30, unit = 1 / frame.height       // 取圆角以内的那一行
+            bleedTop.contents = surface; bleedBottom.contents = surface
+            bleedTop.contentsRect = CGRect(x: 0, y: 1 - inset * unit, width: 1, height: unit)
+            bleedBottom.contentsRect = CGRect(x: 0, y: inset * unit, width: 1, height: unit)
+            let top = bounds.height - frame.maxY < 2, bottom = frame.minY < 2      // 没铺满的窗口不延伸
+            bleedTop.isHidden = !top; bleedBottom.isHidden = !bottom
+            bleedTop.frame = CGRect(x: frame.minX, y: frame.maxY - inset, width: frame.width, height: max(inset, bleeds.upperBound - frame.maxY + inset))
+            bleedBottom.frame = CGRect(x: frame.minX, y: min(bleeds.lowerBound, frame.minY), width: frame.width, height: max(inset, frame.minY - bleeds.lowerBound + inset))
         }
     }
 
+    /// 连续滚动：各个 App 上下无缝相接，没有镜头后退、圆角和变暗。
+    private var seamless = false
+    private var covers = true
+    private var presentedAt: CFTimeInterval = 0
     var climb = Climb()
     /// 真实窗口已就位，动画层可以退场。
     var isReady = true
@@ -74,6 +95,7 @@ final class Stage: NSObject {
 
     private let window: NSPanel
     private let root = CALayer()
+    private let world = CALayer()       // 以屏幕左下角为原点
     private let backdrop = CAGradientLayer()
     private let wallpaper = CALayer()
     private var cards: [Card] = []
@@ -109,7 +131,8 @@ final class Stage: NSObject {
         backdrop.colors = [NSColor(red: 0.17, green: 0.20, blue: 0.30, alpha: 1).cgColor, NSColor(red: 0.07, green: 0.08, blue: 0.13, alpha: 1).cgColor]
         backdrop.startPoint = CGPoint(x: 0.5, y: 1); backdrop.endPoint = CGPoint(x: 0.5, y: 0)
         backdrop.addSublayer(wallpaper)
-        root.addSublayer(backdrop)
+        root.addSublayer(world)
+        world.addSublayer(backdrop)
         move(to: screen)
     }
 
@@ -130,9 +153,14 @@ final class Stage: NSObject {
     /// `coversMenuBar`：全程都在桌面上时让出菜单栏，免得它跟着消失又出现。
     func present(_ slots: [Slot], shots: [String: Snapshots.Shot], coversMenuBar: Bool = true) {
         if !isPresented {
+            seamless = climb.style == .scroll
+            covers = coversMenuBar
             var f = screen.frame
             if !coversMenuBar { f.size.height = area.maxY }
+            // 连续滚动时下一个 App 紧贴在下面，只盖住窗口区域，免得从程序坞后面露出来。
+            if !coversMenuBar, seamless { f = screen.visibleFrame }
             window.setFrame(f, display: false)
+            quietly { world.position = CGPoint(x: screen.frame.minX - f.minX, y: screen.frame.minY - f.minY) }
         }
         guard !isPresented else { return }
         dismissToken += 1
@@ -145,10 +173,16 @@ final class Stage: NSObject {
             cards = slots.map { slot in
                 let c = Card()
                 c.setup(slot, size: area.size, scale: screen.backingScaleFactor)
+                if seamless {
+                    c.shadowOpacity = 0
+                    c.placeholder.borderWidth = 0
+                    c.bleeds = covers ? -area.minY...(screen.frame.height - area.minY) : 0...area.height
+                }
                 if let s = shots[slot.id] { c.show(s.surface, frame: local(s.frame)) }
-                root.addSublayer(c)
+                world.addSublayer(c)
                 return c
             }
+            presentedAt = CACurrentMediaTime()
             layout()
         }
         window.orderFrontRegardless()
@@ -179,6 +213,8 @@ final class Stage: NSObject {
     }
 
     private func layout() {
+        if seamless { return scroll() }
+        backdrop.opacity = 1
         // 镜头先微微后退，露出圆角和阴影，爬过一格，再推近落位。
         // 停稳时缩放正好为 1、圆角为 0，和真窗口逐像素重合，所以交接时不会跳。
         let p = climb.position, lift = CGFloat(climb.lift)
@@ -196,6 +232,24 @@ final class Stage: NSObject {
             c.transform = CATransform3DMakeScale(s, s, 1)
             c.round(20 * lift)
             c.shade.opacity = Float(0.45 * far * far)
+        }
+    }
+
+    /// 一整条连续的长页面：只有上下移动，没有别的变化。
+    private func scroll() {
+        let stride = covers ? screen.frame.height : area.height
+        let scale = screen.backingScaleFactor
+        // 对齐到物理像素，文字在慢速滚动时不会发虚。
+        let offset = (CGFloat(climb.position) * stride * scale).rounded() / scale
+        // 刚盖上时先透出真实的菜单栏和程序坞，再很快过渡到动画层，起步没有突变。
+        let veil = Float(min(1, max(0, (CACurrentMediaTime() - presentedAt) / 0.12)))
+        backdrop.opacity = veil
+        for (i, c) in cards.enumerated() {
+            let y = offset - CGFloat(i) * stride
+            c.isHidden = abs(y) >= stride * 1.05
+            if c.isHidden { continue }
+            c.position = CGPoint(x: area.midX, y: area.midY + y)
+            c.bleedTop.opacity = veil; c.bleedBottom.opacity = veil
         }
     }
 

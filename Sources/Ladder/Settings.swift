@@ -153,6 +153,13 @@ struct SettingsView: View {
         Form {
             Section {
                 Toggle(isOn: $hub.enabled) { row(tr("轻扫切换 App"), tr("三指上下轻扫")) }
+                Picker(selection: $hub.seamless) {
+                    Text(tr("逐个切换")).tag(false)
+                    Text(tr("连续滚动")).tag(true)
+                } label: {
+                    row(tr("滑动效果"), hub.seamless ? tr("App 上下相接，像滚动一页长页面，停靠时带一点阻尼") : tr("一次一个，画面微微后退再落位"))
+                }
+                .disabled(!hub.enabled)
                 Picker(tr("向上轻扫"), selection: $hub.reversed) {
                     Text(tr("下一个 App")).tag(false)
                     Text(tr("上一个 App")).tag(true)

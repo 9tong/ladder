@@ -87,6 +87,81 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(c.endTracking(velocity: 0.1), 1)
     }
 
+    // MARK: 连续滚动
+
+    func scroll(_ n: Int, at i: Int = 0) -> Climb { var c = climb(n, at: i); c.style = .scroll; return c }
+
+    /// 松手后逐帧走完，返回每帧的位置。
+    func coast(_ c: inout Climb, hz: Double = 120) -> [Double] {
+        var out = [c.position]
+        while !c.isSettled && out.count < 1000 { c.advance(by: 1 / hz); out.append(c.position) }
+        return out
+    }
+
+    func testScrollFlicksLikeTheUsersMoveOneApp() {
+        for v in [0.78, 0.96, 1.13, 1.26] {       // 实际记录到的轻扫速度，触控板高度每秒
+            var c = scroll(8, at: 3)
+            c.beginTracking(); c.track(delta: 0.17)
+            XCTAssertEqual(c.endTracking(velocity: v / 0.34), 4)
+            c = scroll(8, at: 3)
+            c.beginTracking(); c.track(delta: -0.17)
+            XCTAssertEqual(c.endTracking(velocity: -v / 0.34), 2)
+        }
+    }
+
+    func testScrollHardFlickPassesSeveralApps() {
+        var c = scroll(8)
+        c.beginTracking(); c.track(delta: 0.4)
+        XCTAssertGreaterThanOrEqual(c.endTracking(velocity: 10), 3)
+    }
+
+    func testScrollNeverJumpsReversesOrOvershoots() {
+        for v in stride(from: 0.0, through: 16, by: 0.5) {
+            for d in [0.05, 0.2, 0.45, 0.55, 0.8, 1.3] {
+                var c = scroll(8, at: 1)
+                c.beginTracking(); c.track(delta: d)
+                let from = c.position, end = c.endTracking(velocity: v)
+                let path = coast(&c), way = Double(end) >= from ? 1.0 : -1.0
+                XCTAssertEqual(path.last!, Double(end))
+                XCTAssertLessThan(Double(path.count) / 120, 2.6, "v \(v) d \(d)")
+                for (a, b) in zip(path, path.dropFirst()) {
+                    if v > 0 || d != 0.55 { XCTAssertGreaterThan((b - a) * way, -0.004, "v \(v) d \(d)") }
+                    XCTAssertLessThan(abs(b - a) * 120, max(v * 1.3, 2.8) + 0.3)       // 松手后不会突然加速
+                }
+            }
+        }
+    }
+
+    func testScrollEndsGiveOnlyALittle() {
+        var c = scroll(3, at: 2)
+        c.beginTracking(); c.track(delta: 0.3); c.endTracking(velocity: 6)
+        XCTAssertLessThan(coast(&c).max()!, 2.2)
+        c = scroll(3, at: 1)
+        c.beginTracking(); c.track(delta: 0.3); c.endTracking(velocity: 12)
+        XCTAssertLessThan(coast(&c).max()!, 2.02)
+    }
+
+    func testScrollSlowsDownBeforeLanding() {
+        var c = scroll(8)
+        c.beginTracking(); c.track(delta: 0.17); c.endTracking(velocity: 3.3)
+        let path = coast(&c)
+        let speed = zip(path, path.dropFirst()).map { ($1 - $0) * 120 }
+        let middle = speed[path.firstIndex { $0 > 0.5 }!], late = speed[path.firstIndex { $0 > 0.93 }!]
+        XCTAssertGreaterThan(middle, 2.2)       // 中途保持滚动的速度
+        XCTAssertLessThan(late, middle * 0.35)  // 快到位时明显被阻住
+    }
+
+    func testScrollTrackingIsContinuousAcrossGrabs() {
+        var c = scroll(8)
+        c.beginTracking(); c.track(delta: 0.2); c.endTracking(velocity: 4)
+        for _ in 0..<12 { c.advance(by: 1.0 / 120) }
+        let p = c.position
+        c.beginTracking(); c.track(delta: 0)
+        XCTAssertEqual(c.position, p, accuracy: 1e-6)      // 半路按住，画面停在手下
+        c.beginTracking(); c.track(delta: 1)
+        XCTAssertEqual(c.position, p + 1, accuracy: 1e-6)  // 阻力不改变整格的总量
+    }
+
     func testSlotsCapacityDedupeAndMove() {
         var l = SlotList((0..<10).map { Slot(id: "\($0)", name: "", path: "") })
         XCTAssertEqual(l.items.count, 8)

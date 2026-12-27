@@ -18,6 +18,7 @@ English · [简体中文](README.zh-CN.md)
 Put the apps you use most in a group, and they line up one above another. Swipe up with three fingers and the current app slides off the top while the next one follows from below. Swipe down to go back.
 
 - **Follows your fingers.** The picture moves with your hand and settles smoothly when you let go. You can change direction halfway.
+- **Two effects.** *Step* moves one app at a time, pulling back slightly before it lands. *Continuous Scroll* joins your apps into one long page: flick harder to pass several, and feel a gentle catch as one lands. Choose in Settings > Gestures.
 - **Fills the screen.** Regular windows expand to fill the screen, and full-screen apps stay full screen. Moving between the two feels the same.
 - **Groups.** Each group holds up to 8 apps, and you can have as many groups as you like. The app in front decides which group you are in.
 - **Multiple displays.** The next app appears on whichever display you swipe on.
@@ -71,7 +72,7 @@ When you remove an app from a group, its window returns to its original size, as
 
 - `Sources/LadderCore`: gesture recognition, the spring, and groups. Pure logic, covered by `swift test`.
 - `Sources/Ladder`: trackpad input, window control, screen capture, animation, and interface.
-- `build/Ladder.app/Contents/MacOS/Ladder --bench`: simulates continuous swiping and reports frame times without touching other apps.
+- `build/Ladder.app/Contents/MacOS/Ladder --bench`: simulates continuous swiping and reports frame times without touching other apps. Add `--scroll` to test Continuous Scroll.
 - The smoothness check in Settings switches apps a few times and checks each frame for flicker. It logs numbers only and saves no images.
 - `open -n -W build/Ladder.app --args --bench --shots DIR [--dark]`: saves pictures of each screen, showing only Ladder's own windows.
 - The icon is `Resources/AppIcon.icon`, editable in Icon Composer. The menu bar glyph is in `Glyph.swift`.
