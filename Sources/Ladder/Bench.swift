@@ -78,7 +78,7 @@ enum Bench {
             for p in SettingsPane.allCases {
                 let w = SettingsView.window(c.hub, pane: p) { _ in }
                 w.setFrameOrigin(NSPoint(x: c.screen.frame.midX - 350, y: c.screen.frame.midY - 260)); w.orderFrontRegardless(); w.makeKeyAndOrderFront(nil); NSRunningApplication.current.activate(options: .activateAllWindows); NSApp.activate(ignoringOtherApps: true); await pause(0.4); w.makeFirstResponder(nil); await pause(0.8)
-                await save("settings-\(["分组": "ladders", "手势": "gestures", "权限": "permissions"][p.rawValue]!)", around(w))
+                await save("settings-\(p)", around(w))
                 w.orderOut(nil)
             }
             let side = CGRect(x: rail.state.onLeft ? 0 : size.width - 470, y: size.height / 2 - 340, width: 470, height: 680)

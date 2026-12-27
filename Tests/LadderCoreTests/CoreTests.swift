@@ -131,11 +131,22 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(ids(l, "x"), ["a"])
     }
 
+    func testDefaultNamesFollowTheLanguage() {
+        var l = Ladders()
+        l.create(); l.create()
+        l.rename(l.all[1].id, "工作")
+        l.renameDefaults(to: "Group")
+        l.create(prefix: "Group")
+        XCTAssertEqual(l.all.map(\.name), ["Group 1", "工作", "Group 2"])
+        l.renameDefaults(to: "分组")
+        XCTAssertEqual(l.all.map(\.name), ["分组 1", "工作", "分组 2"])
+    }
+
     func testLegacyDefaultNamesAreRenamedButCustomOnesStay() {
         var l = Ladders()
         let a = l.create(), b = l.create(), c = l.create()
         l.rename(a, "梯子 1"); l.rename(b, "我的梯子 2"); l.rename(c, "梯子 工作")
-        l.renameLegacyDefaults()
+        l.renameDefaults(to: "分组")
         XCTAssertEqual(l.all.map(\.name), ["分组 1", "我的梯子 2", "梯子 工作"])
     }
 }

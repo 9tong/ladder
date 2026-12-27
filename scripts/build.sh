@@ -11,6 +11,7 @@ TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 APP="$TMP/Ladder.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/Ladder "$APP/Contents/MacOS/Ladder"
+cp -R Resources/en.lproj Resources/zh-Hans.lproj "$APP/Contents/Resources/"
 # 图标是 Icon Composer 文档，编译出带 Liquid Glass 效果的 Assets.car，以及旧系统用的 icns。
 xcrun actool "$PWD/Resources/AppIcon.icon" --compile "$APP/Contents/Resources" --app-icon AppIcon --platform macosx \
   --minimum-deployment-target 14.0 --output-partial-info-plist "$TMP/icon.plist" >/dev/null
@@ -24,9 +25,10 @@ cat > "$APP/Contents/Info.plist" <<'P'
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundleIconName</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.6.0</string>
-<key>CFBundleVersion</key><string>9</string>
-<key>CFBundleDevelopmentRegion</key><string>zh-Hans</string>
+<key>CFBundleShortVersionString</key><string>0.7.0</string>
+<key>CFBundleVersion</key><string>10</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>CFBundleLocalizations</key><array><string>en</string><string>zh-Hans</string></array>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>
 </dict></plist>

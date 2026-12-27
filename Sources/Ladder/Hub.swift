@@ -59,7 +59,7 @@ final class Hub: ObservableObject {
         let d = UserDefaults.standard
         if let data = d.data(forKey: "ladderConfigs"), var l = try? JSONDecoder().decode(Ladders.self, from: data) {
             let before = l
-            l.renameLegacyDefaults()
+            l.renameDefaults(to: tr("默认分组名"))
             if l != before { d.set(try? JSONEncoder().encode(l), forKey: "ladderConfigs") }
             return l
         }
@@ -73,7 +73,7 @@ final class Hub: ObservableObject {
         }
         var l = Ladders()
         for o in old where !o.slots.isEmpty {
-            l.create(slots: o.slots)
+            l.create(prefix: tr("默认分组名"), slots: o.slots)
         }
         d.set(try? JSONEncoder().encode(l), forKey: "ladderConfigs")
         log.notice("migrated \(l.all.count) ladders")
@@ -81,7 +81,7 @@ final class Hub: ObservableObject {
     }
 
     func save(_ slots: SlotList, for id: String) { ladders.set(slots.items, for: id); changed() }
-    func newLadder() -> String { let id = ladders.create(); changed(); return id }
+    func newLadder() -> String { let id = ladders.create(prefix: tr("默认分组名")); changed(); return id }
     func delete(_ id: String) { ladders.delete(id); changed() }
     func rename(_ id: String, _ name: String) { ladders.rename(id, name); changed() }
 

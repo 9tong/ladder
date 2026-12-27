@@ -56,12 +56,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             (m ?? menu).addItem(i)
             return i
         }
-        _ = item("编辑分组…", #selector(edit))
+        _ = item(tr("编辑分组…"), #selector(edit))
         menu.addItem(.separator())
-        _ = item("轻扫切换 App", #selector(toggleEnabled), on: hub.enabled)
+        _ = item(tr("轻扫切换 App"), #selector(toggleEnabled), on: hub.enabled)
         menu.addItem(.separator())
-        _ = item("设置…", #selector(showSettings))
-        _ = item("退出 Ladder", #selector(quit))
+        _ = item(tr("设置…"), #selector(showSettings))
+        _ = item(tr("退出 Ladder"), #selector(quit))
     }
 
     @objc private func edit() { hub.edit() }

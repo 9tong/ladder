@@ -12,7 +12,7 @@ final class Verify: NSObject, SCStreamOutput, @unchecked Sendable {
     private var frames: [Frame] = []
     private var checked = 0, bad = 0
     private var verdict: String {
-        checked == 0 ? "未能完成检查，请再试一次。" : bad == 0 ? "切换 \(checked) 次，画面正常。" : "切换 \(checked) 次，有 \(bad) 次画面异常。"
+        checked == 0 ? tr("未能完成检查，请再试一次。") : bad == 0 ? tr("切换 %d 次，画面正常。", checked) : tr("切换 %d 次，有 %d 次画面异常。", checked, bad)
     }
     private let w = 96, h = 54
 

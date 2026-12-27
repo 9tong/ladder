@@ -22,7 +22,7 @@ Put the apps you use most in a group, and they line up one above another. Swipe 
 - **Groups.** Each group holds up to 8 apps, and you can have as many groups as you like. The app in front decides which group you are in.
 - **Multiple displays.** The next app appears on whichever display you swipe on.
 
-Requires macOS 14 or later. The Liquid Glass look requires macOS 26 or later. The app's interface is currently in Simplified Chinese only.
+Requires macOS 14 or later. The Liquid Glass look requires macOS 26 or later. The app is available in English and Simplified Chinese, and follows your system language.
 
 ## Install
 
@@ -75,4 +75,5 @@ When you remove an app from a group, its window returns to its original size, as
 - The smoothness check in Settings switches apps a few times and checks each frame for flicker. It logs numbers only and saves no images.
 - `open -n -W build/Ladder.app --args --bench --shots DIR [--dark]`: saves pictures of each screen, showing only Ladder's own windows.
 - The icon is `Resources/AppIcon.icon`, editable in Icon Composer. The menu bar glyph is in `Glyph.swift`.
+- Interface text lives in the source in Chinese, with English in `Resources/en.lproj/Localizable.strings`.
 - Logs: `/usr/bin/log show --last 5m --predicate 'subsystem == "local.ladder.app"'`.

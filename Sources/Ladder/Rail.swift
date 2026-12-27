@@ -207,7 +207,7 @@ struct RailView: View {
     private var ladder: some View {
         LadderView(controller: controller, state: state)
             .overlay(alignment: .bottom) { undo.offset(y: 44).fixedSize() }
-            .contextMenu { Button("设置…", action: settings) }
+            .contextMenu { Button(tr("设置…"), action: settings) }
     }
 
     @ViewBuilder private var picker: some View {
@@ -220,7 +220,7 @@ struct RailView: View {
     @ViewBuilder private var undo: some View {
         if controller.removed != nil {
             Button { withAnimation(spring) { controller.undoRemove() } } label: {
-                Label("撤销", systemImage: "arrow.uturn.backward")
+                Label(tr("撤销"), systemImage: "arrow.uturn.backward")
                     .font(.system(size: 12, weight: .medium)).padding(.horizontal, 12).frame(height: 30)
                     .contentShape(Capsule())
             }
@@ -304,7 +304,7 @@ struct LadderView: View {
         }
         .buttonStyle(.plain).padding(.top, 2).padding(.trailing, 7)
         .transition(.scale.combined(with: .opacity))
-        .help("移除").accessibilityLabel("移除“\(slot.name)”")
+        .help(tr("移除")).accessibilityLabel(tr("移除“%@”", slot.name))
     }
 
     private var plus: some View {
@@ -315,7 +315,7 @@ struct LadderView: View {
         }
         .buttonStyle(.plain)
         .position(x: railWidth / 2, y: y(items.count))
-        .help(state.picking ? "完成" : "添加 App").accessibilityLabel(state.picking ? "完成" : "添加 App")
+        .help(state.picking ? tr("完成") : tr("添加 App")).accessibilityLabel(state.picking ? tr("完成") : tr("添加 App"))
     }
 
     /// 拖动排序；拖离分组松手即移除，和程序坞一样。
@@ -341,7 +341,7 @@ struct LadderView: View {
     @ViewBuilder private var label: some View {
         let id = drag?.id ?? hovered
         if !state.picking, let id, let i = controller.slots.index(of: id) {
-            Text(drag != nil && leaving ? "移除" : items[i].name)
+            Text(drag != nil && leaving ? tr("移除") : items[i].name)
                 .font(.system(size: 12, weight: .medium)).lineLimit(1).fixedSize()
                 .padding(.horizontal, 12).frame(height: 28)
                 .glass(Capsule())
@@ -423,7 +423,7 @@ struct PickerView: View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("搜索 App", text: $query).textFieldStyle(.plain).focused($focused)
+                TextField(tr("搜索 App"), text: $query).textFieldStyle(.plain).focused($focused)
                     .onSubmit { if let s = (open + rest).first(where: { controller.hub.ladders.owner(of: $0.id) == nil }) { toggle(s); query = "" } }
                 Text("\(controller.slots.items.count)/\(SlotList.capacity)")
                     .font(.system(size: 11, weight: .medium).monospacedDigit()).foregroundStyle(.secondary)
@@ -434,10 +434,10 @@ struct PickerView: View {
             .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 4)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 1) {
-                    section("已打开", open)
-                    section("所有 App", rest)
+                    section(tr("已打开"), open)
+                    section(tr("所有 App"), rest)
                     if open.isEmpty && rest.isEmpty && !installed.isEmpty {
-                        Text("未找到“\(query)”").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.top, 40)
+                        Text(tr("未找到“%@”", query)).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.top, 40)
                     }
                 }
                 .padding(8)
@@ -480,7 +480,7 @@ private struct AppRow: View {
                 Image(nsImage: Icons.image(slot.path)).resizable().frame(width: 28, height: 28)
                 Text(slot.name).font(.system(size: 13)).lineLimit(1)
                 Spacer(minLength: 4)
-                if let elsewhere { Text(hover ? "移到这里" : "在“\(elsewhere)”中").font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1) }
+                if let elsewhere { Text(hover ? tr("移到这里") : tr("在“%@”中", elsewhere)).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1) }
                 Image(systemName: added ? "checkmark.circle.fill" : "plus.circle")
                     .font(.system(size: 16))
                     .foregroundStyle(added ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))

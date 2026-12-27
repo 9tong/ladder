@@ -22,7 +22,7 @@
 - **分组**：每个分组最多 8 个 App，可以建多个。最前面是哪个 App，就在它所在的分组里切换。
 - **多块屏幕**：在哪块屏幕上轻扫，下一个 App 就出现在哪块屏幕。
 
-需要 macOS 14 或更高版本；Liquid Glass 外观需要 macOS 26 或更高版本。
+需要 macOS 14 或更高版本；Liquid Glass 外观需要 macOS 26 或更高版本。界面支持简体中文和英文，跟随系统语言。
 
 ## 安装
 
@@ -75,4 +75,5 @@
 - 设置“权限”页的“流畅度检查”会自动切换几次，逐帧检查屏幕有没有闪烁，只把数值写进日志，不保存画面。
 - `open -n -W build/Ladder.app --args --bench --shots 目录 [--dark]`：把各个界面存成图片，只含 Ladder 自己的窗口。
 - 图标是 `Resources/AppIcon.icon`，用 Icon Composer 打开编辑；菜单栏图形在 `Glyph.swift`。
+- 界面文字的中文写在代码里，英文在 `Resources/en.lproj/Localizable.strings`。
 - 诊断日志：`/usr/bin/log show --last 5m --predicate 'subsystem == "local.ladder.app"'`。

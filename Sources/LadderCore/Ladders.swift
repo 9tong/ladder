@@ -17,11 +17,11 @@ public struct Ladders: Codable, Equatable, Sendable {
     public subscript(id: String?) -> Ladder? { all.first { $0.id == id } }
 
     @discardableResult
-    public mutating func create(slots: [Slot] = []) -> String {
+    public mutating func create(prefix: String = "分组", slots: [Slot] = []) -> String {
         let used = Set(all.map(\.name))
-        let n = (1...).first { !used.contains("分组 \($0)") }!
+        let n = (1...).first { !used.contains("\(prefix) \($0)") }!
         let id = UUID().uuidString
-        all.append(Ladder(id: id, name: "分组 \(n)", slots: []))
+        all.append(Ladder(id: id, name: "\(prefix) \(n)", slots: []))
         set(slots, for: id, stealing: false)
         return id
     }
@@ -43,12 +43,12 @@ public struct Ladders: Codable, Equatable, Sendable {
         edit(id) { $0.slots = SlotList(slots).items }
     }
 
-    /// 旧版的默认名“梯子 N”改成“分组 N”；用户自己起的名字不动。
-    public mutating func renameLegacyDefaults() {
+    /// 旧版的默认名“梯子 N”和其他语言的默认名，改成当前语言的默认名；用户自己起的名字不动。
+    public mutating func renameDefaults(to prefix: String) {
         for i in all.indices {
-            let old = all[i].name
-            guard old.hasPrefix("梯子 "), Int(old.dropFirst(3)) != nil else { continue }
-            let new = "分组 " + old.dropFirst(3)
+            let parts = all[i].name.split(separator: " ", omittingEmptySubsequences: false)
+            guard parts.count == 2, ["梯子", "分组", "Group"].contains(parts[0]), Int(parts[1]) != nil else { continue }
+            let new = "\(prefix) \(parts[1])"
             if !all.contains(where: { $0.name == new }) { all[i].name = new }
         }
     }
