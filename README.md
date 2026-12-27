@@ -1,73 +1,78 @@
 <div align="center">
 
-<img src="docs/icon.png" width="128" alt="Ladder 图标">
+<img src="docs/icon.png" width="128" alt="Ladder icon">
 
 # Ladder
 
-三指上下轻扫，在常用的 App 之间切换。
+Swipe up or down with three fingers to move between your Mac apps.
 
-<img src="docs/demo.svg" width="760" alt="操作示意：三指向上轻扫，当前 App 向上滑走，下一个 App 从下方滑入；向下轻扫回到上一个">
+English · [简体中文](README.zh-CN.md)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/demo-dark.svg">
+  <img src="docs/demo-light.svg" width="800" alt="Demo: swipe up with three fingers and the current app slides away as the next one comes in from below; swipe down to go back">
+</picture>
 
 </div>
 
-把常用的 App 放进一个分组，它们就像上下排成了一列。三指向上轻扫，当前 App 整个向上滑走，下一个从下方跟着滑进来；向下轻扫，回到上一个。
+Put the apps you use most in a group, and they line up one above another. Swipe up with three fingers and the current app slides off the top while the next one follows from below. Swipe down to go back.
 
-- **跟手**：画面随手指移动，松手后顺势滑到位，中途可以随时改变方向。
-- **铺满屏幕**：普通窗口自动铺满，全屏 App 保持全屏，两种之间也是同样的上下滑动。
-- **分组**：每个分组最多 8 个 App，可以建多个。最前面是哪个 App，就在它所在的分组里切换。
-- **多块屏幕**：在哪块屏幕上轻扫，下一个 App 就出现在哪块屏幕。
+- **Follows your fingers.** The picture moves with your hand and settles smoothly when you let go. You can change direction halfway.
+- **Fills the screen.** Regular windows expand to fill the screen, and full-screen apps stay full screen. Moving between the two feels the same.
+- **Groups.** Each group holds up to 8 apps, and you can have as many groups as you like. The app in front decides which group you are in.
+- **Multiple displays.** The next app appears on whichever display you swipe on.
 
-需要 macOS 14 或更高版本；Liquid Glass 外观需要 macOS 26 或更高版本。
+Requires macOS 14 or later. The Liquid Glass look requires macOS 26 or later. The app's interface is currently in Simplified Chinese only.
 
-## 安装
+## Install
 
-目前需要自己编译，要先装好 Xcode 26 或更高版本：
+For now you need to build it yourself, with Xcode 26 or later:
 
 ```bash
 ./scripts/build.sh --install && open /Applications/Ladder.app
 ```
 
-首次打开按提示开启两项权限：
+On first launch, Ladder asks for two permissions:
 
-- **辅助功能**（必须）：唤起并摆放 App 窗口、识别三指拖移。
-- **录屏与系统录音**（建议）：滑动时显示窗口画面，画面只留在内存。不开启时用图标卡片代替。开启后要重启 Ladder。
+- **Accessibility** (required): brings app windows forward, positions them, and tells a swipe from a three-finger drag.
+- **Screen & System Audio Recording** (recommended): shows the real window contents while you swipe. Images stay in memory only. Without it, you see icon cards instead. Restart Ladder after turning it on.
 
-签名使用登录钥匙串里的自签名证书「Ladder Local Signing」，更新后授权可以保留。没有这张证书的电脑会退回临时签名，每次重新编译都要重新授权；也可以用 `SIGN_ID=…` 指定其他证书。
+The build script signs with a self-signed certificate named "Ladder Local Signing" from your login keychain, so permissions survive updates. If you don't have that certificate, it falls back to ad-hoc signing and you will need to grant the permissions again after every build. To use another certificate, set `SIGN_ID=…`.
 
-## 使用
+## Usage
 
-| 操作 | 方式 |
+| Action | How |
 | --- | --- |
-| 切换 | 三指快速向上或向下轻扫，或 ⌃⌥⌘↑ / ⌃⌥⌘↓ |
-| 打开分组 | 指针停在屏幕侧边中部，或 ⌃⌥⌘L |
-| 添加 | 点分组上的 +；也可以从访达把 App 拖上去 |
-| 移除 | 悬停图标点 ×，或把图标拖出分组；5 秒内可撤销 |
-| 排序 | 上下拖动图标 |
+| Switch apps | Quick three-finger swipe up or down, or ⌃⌥⌘↑ / ⌃⌥⌘↓ |
+| Show the group | Rest the pointer at the middle of the screen's side edge, or press ⌃⌥⌘L |
+| Add an app | Click + in the group, or drag an app in from Finder |
+| Remove an app | Hover over its icon and click ×, or drag it out. You can undo for 5 seconds |
+| Reorder | Drag icons up or down |
 
-**按 App 选分组**：最前面的 App 在哪个分组里，滑动就在那组里切换；它不在任何分组里时，滑动没有反应，手势留给系统。
+**Groups follow your apps.** Swiping moves within the group that contains the front app. If the front app isn't in any group, Ladder ignores the swipe and leaves it to the system.
 
-- 一个 App 只能在一个分组里。添加已经在别处的 app，会把它搬过来。
-- 分组只跟 App 有关，和显示器、macOS 桌面都无关。在哪块屏幕上轻扫，下一个 App 就出现在哪块屏幕；窗口原本在另一块屏幕时会搬过来。
-- 全屏 App 在另一块屏幕时也会搬过来并保持全屏。系统要求先退出再重新进入全屏，所以这一次会慢几秒。
-- 新建、改名、删除都在设置的“分组”里；侧边只显示当前 App 所在的那组。
+- An app belongs to one group at a time. Adding it to another group moves it there.
+- Groups aren't tied to a display or a macOS desktop. If the next app's window is on another display, it moves to the one you're swiping on.
+- A full-screen app on another display also moves over and stays full screen. macOS requires it to leave and re-enter full screen, so that switch takes a couple of seconds.
+- Create, rename, and delete groups in Settings.
 
-**设置**：再次打开 Ladder、右键点按侧边的分组，或用菜单栏图标。分为“分组”“手势”“权限”三页。
+**Settings.** Open Ladder again, right-click the group at the side of the screen, or use the menu bar icon.
 
-**和系统「三指拖移」共存**：放下三指立刻竖滑是切换；先停约 0.2 秒再移动，或横向移动，仍然是拖移。
+**Works with three-finger drag.** Swipe vertically as soon as your fingers land to switch apps. Pause for about 0.2 seconds first, or move sideways, and it's a normal drag.
 
-普通窗口加入分组后会铺满屏幕可用区域，全屏 App 保持全屏；移除时还原（仅限 Ladder 本次运行期间）。
+When you remove an app from a group, its window returns to its original size, as long as Ladder hasn't been restarted since.
 
-## 已知限制
+## Known limitations
 
-- 触控板读取依赖系统私有框架，不能上架 App Store，系统大版本更新后可能要适配。
-- 系统不允许把其他 App 的窗口搬到同一屏幕的另一个桌面。app 的窗口只在别的桌面时，滑到它会切到那个桌面。
+- Reading the trackpad relies on a private system framework, so Ladder can't be sold on the App Store and may need changes after major macOS updates.
+- macOS doesn't let apps move other apps' windows between desktops on the same display. If an app's only window is on another desktop, switching to it takes you to that desktop.
 
-## 开发
+## Development
 
-- `Sources/LadderCore`：手势识别、弹簧、格子列表，纯逻辑，`swift test` 覆盖。
-- `Sources/Ladder`：触控板、窗口控制、画面捕获、动画层和界面。
-- `build/Ladder.app/Contents/MacOS/Ladder --bench`：模拟连续滑动并统计帧间隔，不碰其他 app。
-- 设置“权限”页的“流畅度检查”会自动切换几次，逐帧检查屏幕有没有闪烁，只把数值写进日志，不保存画面。
-- `open -n -W build/Ladder.app --args --bench --shots 目录 [--dark]`：把各个界面存成图片，只含 Ladder 自己的窗口。
-- 图标是 `Resources/AppIcon.icon`，用 Icon Composer 打开编辑；菜单栏图形在 `Glyph.swift`。
-- 诊断日志：`/usr/bin/log show --last 5m --predicate 'subsystem == "local.ladder.app"'`。
+- `Sources/LadderCore`: gesture recognition, the spring, and groups. Pure logic, covered by `swift test`.
+- `Sources/Ladder`: trackpad input, window control, screen capture, animation, and interface.
+- `build/Ladder.app/Contents/MacOS/Ladder --bench`: simulates continuous swiping and reports frame times without touching other apps.
+- The smoothness check in Settings switches apps a few times and checks each frame for flicker. It logs numbers only and saves no images.
+- `open -n -W build/Ladder.app --args --bench --shots DIR [--dark]`: saves pictures of each screen, showing only Ladder's own windows.
+- The icon is `Resources/AppIcon.icon`, editable in Icon Composer. The menu bar glyph is in `Glyph.swift`.
+- Logs: `/usr/bin/log show --last 5m --predicate 'subsystem == "local.ladder.app"'`.
