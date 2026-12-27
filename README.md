@@ -1,8 +1,27 @@
+<div align="center">
+
+<img src="docs/icon.png" width="128" alt="Ladder 图标">
+
 # Ladder
 
-在一块屏幕上，三指上下轻扫，在最多 8 个 App 之间切换。需要 macOS 14 或更高版本；Liquid Glass 外观需要 macOS 26 或更高版本，编译需要 Xcode 26 或更高版本。
+三指上下轻扫，在常用的 App 之间切换。
 
-## 运行
+<img src="docs/demo.svg" width="760" alt="操作示意：三指向上轻扫，当前 App 向上滑走，下一个 App 从下方滑入；向下轻扫回到上一个">
+
+</div>
+
+把常用的 App 放进一个分组，它们就像上下排成了一列。三指向上轻扫，当前 App 整个向上滑走，下一个从下方跟着滑进来；向下轻扫，回到上一个。
+
+- **跟手**：画面随手指移动，松手后顺势滑到位，中途可以随时改变方向。
+- **铺满屏幕**：普通窗口自动铺满，全屏 App 保持全屏，两种之间也是同样的上下滑动。
+- **分组**：每个分组最多 8 个 App，可以建多个。最前面是哪个 App，就在它所在的分组里切换。
+- **多块屏幕**：在哪块屏幕上轻扫，下一个 App 就出现在哪块屏幕。
+
+需要 macOS 14 或更高版本；Liquid Glass 外观需要 macOS 26 或更高版本。
+
+## 安装
+
+目前需要自己编译，要先装好 Xcode 26 或更高版本：
 
 ```bash
 ./scripts/build.sh --install && open /Applications/Ladder.app
