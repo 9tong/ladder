@@ -27,7 +27,9 @@
 
 ## 安装
 
-目前需要自己编译，要先装好 Xcode 26 或更高版本：
+从 [Releases](https://github.com/9tong/ladder/releases/latest) 下载最新的 `Ladder-x.y.z.zip`（仅支持 Apple 芯片），解压后把 Ladder 拖进“应用程序”文件夹。
+
+App 没有经过 Apple 公证，第一次打开会被 macOS 拦下。如果你信任它，到“系统设置”>“隐私与安全性”，往下找到并点“仍要打开”。也可以自己编译，需要 Xcode 26 或更高版本：
 
 ```bash
 ./scripts/build.sh --install && open /Applications/Ladder.app

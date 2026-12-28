@@ -11,6 +11,8 @@ TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 APP="$TMP/Ladder.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/Ladder "$APP/Contents/MacOS/Ladder"
+# 去掉调试符号，里面带有本机的文件夹路径。
+strip -S -x "$APP/Contents/MacOS/Ladder"
 cp -R Resources/en.lproj Resources/zh-Hans.lproj "$APP/Contents/Resources/"
 # 图标是 Icon Composer 文档，编译出带 Liquid Glass 效果的 Assets.car，以及旧系统用的 icns。
 xcrun actool "$PWD/Resources/AppIcon.icon" --compile "$APP/Contents/Resources" --app-icon AppIcon --platform macosx \

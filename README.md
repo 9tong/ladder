@@ -27,7 +27,9 @@ Requires macOS 14 or later. The Liquid Glass look requires macOS 26 or later. Th
 
 ## Install
 
-For now you need to build it yourself, with Xcode 26 or later:
+Download the latest `Ladder-x.y.z.zip` from [Releases](https://github.com/9tong/ladder/releases/latest) (Apple silicon only), unzip it, and move Ladder to your Applications folder.
+
+The app isn't notarized by Apple, so macOS blocks it the first time you open it. If you trust it, go to System Settings > Privacy & Security, scroll down, and click Open Anyway. If you'd rather not, build it yourself with Xcode 26 or later:
 
 ```bash
 ./scripts/build.sh --install && open /Applications/Ladder.app
