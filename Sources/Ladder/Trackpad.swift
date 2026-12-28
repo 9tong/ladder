@@ -103,14 +103,15 @@ final class Trackpad {
     }
 
     private func frame(_ device: Device, _ data: UnsafeRawPointer?, _ count: Int, _ time: Double) {
-        // 每个触点 96 字节：20 = 状态，32/36 = 归一化坐标。状态 3、4 表示手指按在板面上。
+        // 每个触点 96 字节：16 = 编号，20 = 状态，32/36 = 归一化坐标。状态 3、4 表示手指按在板面上。
         var points: [SwipeRecognizer.Point] = []
         if let data {
             for i in 0..<min(count, 16) {
                 let t = data + i * 96
                 let state = t.loadUnaligned(fromByteOffset: 20, as: Int32.self)
                 guard state == 3 || state == 4 else { continue }
-                points.append(.init(x: Double(t.loadUnaligned(fromByteOffset: 32, as: Float.self)),
+                points.append(.init(id: Int(t.loadUnaligned(fromByteOffset: 16, as: Int32.self)),
+                                    x: Double(t.loadUnaligned(fromByteOffset: 32, as: Float.self)),
                                     y: Double(t.loadUnaligned(fromByteOffset: 36, as: Float.self))))
             }
         }
@@ -119,18 +120,28 @@ final class Trackpad {
         fingers[device] = points.count
         let busy = active != nil && active != device
         var rec = recognizers[device] ?? SwipeRecognizer()
-        let event = rec.feed(points, time: time, allowed: { !busy && allowed() })
+        let before = rec.note
+        let events = rec.feed(points, time: time, allowed: { !busy && allowed() })
         recognizers[device] = rec
-        switch event {
-        case .touched?: active = device
-        case .declined?, .ended?: active = nil
-        default: break
+        let note = rec.note
+        for event in events {
+            switch event {
+            case .touched: active = device
+            case .declined, .ended: active = nil
+            default: break
+            }
         }
         lock.unlock()
         if changed { let n = points.count; DispatchQueue.main.async { self.onFingers?(n) } }
-        guard let event else { return }
-        if case .moved = event {} else { log.notice("gesture \(String(describing: event), privacy: .public)") }
-        onRaw?(event)
-        DispatchQueue.main.async { self.onEvent?(event) }
+        if events.isEmpty, note != before, note.hasPrefix("not allowed") { log.notice("gesture ignored: \(note, privacy: .public)") }
+        for event in events {
+            switch event {
+            case .moved: break
+            case .declined, .ended: log.notice("gesture \(String(describing: event), privacy: .public): \(note, privacy: .public)")
+            default: log.notice("gesture \(String(describing: event), privacy: .public)")
+            }
+            onRaw?(event)
+            DispatchQueue.main.async { self.onEvent?(event) }
+        }
     }
 }

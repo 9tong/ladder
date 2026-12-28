@@ -63,7 +63,7 @@ final class WindowControl: @unchecked Sendable {
                     guard Spaces.containing(id).contains(now) else { return nil }
                     if full { return true }     // 全屏空间里只有它自己
                 }
-                return WindowInfo.frontPID(in: area) == app.processIdentifier ? true : nil
+                return WindowInfo.frontPID(in: area) == app.processIdentifier || WindowInfo.frontApp(in: area) == slot.id ? true : nil
             }
             // 换了空间：等系统的横移动画在动画层后面真正播完。
             if Spaces.current(home.display)?.id != startSpace {

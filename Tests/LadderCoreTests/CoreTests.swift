@@ -5,13 +5,13 @@ final class CoreTests: XCTestCase {
     typealias P = SwipeRecognizer.Point
 
     func fingers(_ n: Int, x: Double = 0.5, y: Double) -> [P] {
-        (0..<n).map { P(x: x + Double($0) * 0.1, y: y) }
+        (0..<n).map { P(id: $0, x: x + Double($0) * 0.1, y: y) }
     }
 
     /// 以 100Hz 喂入一段轨迹，返回产生的事件。
     func run(_ frames: [[P]], allowed: Bool = true) -> [SwipeRecognizer.Event] {
         var r = SwipeRecognizer()
-        return frames.enumerated().compactMap { r.feed($1, time: Double($0) * 0.01, allowed: { allowed }) }
+        return frames.enumerated().flatMap { r.feed($1, time: Double($0) * 0.01, allowed: { allowed }) }
     }
 
     func testQuickVerticalSwipeClimbs() {
@@ -23,7 +23,7 @@ final class CoreTests: XCTestCase {
     }
 
     func testRestThenMoveStaysADrag() {
-        let ev = run((0..<30).map { _ in fingers(3, y: 0.3) } + (0..<20).map { fingers(3, y: 0.3 + Double($0) * 0.02) })
+        let ev = run((0..<40).map { _ in fingers(3, y: 0.3) } + (0..<20).map { fingers(3, y: 0.3 + Double($0) * 0.02) })
         XCTAssertEqual(ev, [.touched, .declined])
     }
 
@@ -39,6 +39,79 @@ final class CoreTests: XCTestCase {
     func testTwoFingerScrollAndDisallowedAreIgnored() {
         XCTAssertEqual(run((0..<20).map { fingers(2, y: Double($0) * 0.02) }), [])
         XCTAssertEqual(run((0..<20).map { fingers(3, y: Double($0) * 0.02) }, allowed: false), [])
+    }
+
+    /// 起步慢，但一直在竖着走：也是切换。
+    func testSlowStartStillClimbs() {
+        XCTAssertTrue(run((0..<60).map { fingers(3, y: 0.3 + Double($0) * 0.0006) }).contains(.began))
+    }
+
+    /// 真实记录里漏掉的一次：手指只接触了约 30 毫秒，移动了 5% 的高度。
+    func testVeryFastFlickClimbs() {
+        for left in [0, 1, 2] {
+            let lifting: [[P]] = [fingers(left, y: 0.35), [], [], []]
+            let ev = run([fingers(3, y: 0.3), fingers(3, y: 0.325)] + lifting)
+            XCTAssertEqual(Array(ev.prefix(2)), [.touched, .began])
+            guard ev.count == 3, case .ended(let v) = ev[2] else { return XCTFail("\(ev)") }
+            XCTAssertGreaterThan(v, 1)
+        }
+        XCTAssertEqual(run([fingers(3, y: 0.3), fingers(3, y: 0.302), []]), [.touched, .declined])   // 点按
+    }
+
+    /// 停住时手指有一点点漂移，仍然是拖移。
+    func testRestWithDriftStaysADrag() {
+        var y: [Double] = (0..<50).map { 0.3 + min(Double($0) * 0.001, 0.008) }
+        y += (0..<20).map { 0.308 + Double($0) * 0.02 }
+        XCTAssertEqual(run(y.map { fingers(3, y: $0) }), [.touched, .declined])
+    }
+
+    /// 滑动中有一根手指漏掉两帧，回来时编号变了：手势不断，位移不跳。
+    func testBriefFingerLossKeepsTheSwipe() {
+        let frames: [[P]] = (0..<20).map { i in
+            var f = fingers(3, y: 0.3 + Double(i) * 0.015)
+            if i == 8 || i == 9 { f.removeLast() }
+            if i > 9 { f[2].id = 9 }
+            return f
+        }
+        let ev = run(frames + [[]])
+        XCTAssertEqual(ev.filter { $0 == .began }.count, 1)
+        XCTAssertEqual(ev.filter { if case .ended = $0 { return true }; return false }.count, 1)
+        var last = 0.0
+        for case .moved(let d) in ev { XCTAssertEqual(d - last, 0.015, accuracy: 0.001); last = d }
+        let landing = (0..<12).map { fingers($0 == 1 ? 2 : 3, y: 0.3 + Double($0) * 0.015) }
+        XCTAssertTrue(run(landing).contains(.began))
+    }
+
+    /// 上一次没抬干净（还剩一根手指），下一次照样能识别。
+    func testLeftoverFingerDoesNotBlockTheNextSwipe() {
+        let swipe = (0..<12).map { fingers(3, y: 0.3 + Double($0) * 0.015) }
+        XCTAssertEqual(run(swipe + (0..<5).map { _ in fingers(1, y: 0.4) } + swipe).filter { $0 == .began }.count, 2)
+        XCTAssertEqual(run(swipe + (0..<15).map { _ in fingers(2, y: 0.4) } + swipe).filter { $0 == .began }.count, 2)
+    }
+
+    /// 四指手势抬手时会经过三指、两指，不能误触发。
+    func testLiftingFourFingersDoesNotClimb() {
+        let counts = Array(repeating: 4, count: 10) + [3, 3, 3, 3, 2, 2, 3, 3, 3, 3]
+        let ev = run(counts.enumerated().map { fingers($1, y: 0.3 + Double($0) * 0.02) })
+        XCTAssertEqual(ev, [])
+    }
+
+    func testFourthFinger() {
+        // 刚开始滑就多一根：四指手势，退回原处
+        let early = run((0..<15).map { fingers($0 < 5 ? 3 : 4, y: 0.3 + Double($0) * 0.015) })
+        XCTAssertEqual(early.last, .ended(velocity: 0))
+        // 滑到一半手掌碰到：忽略
+        let late = run((0..<25).map { fingers($0 < 15 ? 3 : 4, y: 0.3 + Double($0) * 0.01) } + [[]])
+        guard case .ended(let v)? = late.last else { return XCTFail() }
+        XCTAssertEqual(v, 1, accuracy: 0.1)
+    }
+
+    func testRestingThumbIsIgnored() {
+        let thumb = P(id: 7, x: 0.5, y: 0.05)
+        let rest = Array(repeating: [thumb], count: 40)
+        XCTAssertTrue(run(rest + (0..<12).map { fingers(3, y: 0.4 + Double($0) * 0.015) + [thumb] }).contains(.began))
+        // 拇指搁着、两指滚动，不是三指
+        XCTAssertEqual(run(rest + (0..<20).map { fingers(2, y: 0.4 + Double($0) * 0.015) + [thumb] }), [])
     }
 
     func climb(_ n: Int, at i: Int = 0) -> Climb { var c = Climb(); c.count = n; c.jump(to: i); return c }

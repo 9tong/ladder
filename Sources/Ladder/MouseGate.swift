@@ -16,6 +16,8 @@ final class MouseGate {
     private var fingersUpAt: CFAbsoluteTime?
     private var cursor: CGPoint?
     private var tap: CFMachPort?
+    /// 已经放行给 app、还没抬起的那次按下（从哪里按下的）。
+    private var pressed: CGPoint?
 
     /// 一块屏幕上，最前面是哪些 app 时可以滑动。
     struct Zone { let rect: CGRect; let apps: Set<String> }
@@ -26,9 +28,19 @@ final class MouseGate {
     /// 指针所在屏幕最前面的 app 在不在分组里（触控板线程）。不在就完全不插手，三指手势照常归系统。
     var cursorInRegion: Bool {
         guard let p = CGEvent(source: nil)?.location else { return false }
+        if isDragging(at: p) { log.notice("still dragging"); return false }
         lock.lock(); let zone = zones.first { $0.rect.contains(p) }; lock.unlock()
         guard let zone, !zone.apps.isEmpty, let app = WindowInfo.frontApp(in: zone.rect) else { return false }
-        return zone.apps.contains(app)
+        if !zone.apps.contains(app) { log.notice("not in a group: \(app, privacy: .public)"); return false }
+        return true
+    }
+
+    /// 正拖着东西：三指拖移中途抬手再放下是接着拖，不能当成切换。
+    private func isDragging(at p: CGPoint) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard let from = pressed else { return false }
+        guard CGEventSource.buttonState(.combinedSessionState, button: .left) else { pressed = nil; return false }
+        return hypot(p.x - from.x, p.y - from.y) > 60
     }
 
     var isRunning: Bool { tap != nil }
@@ -57,15 +69,19 @@ final class MouseGate {
         guard tap != nil else { return }
         lock.lock()
         var replay: CGEvent?
+        var letGo = false
         lastFeed = CFAbsoluteTimeGetCurrent()
         switch event {
         case .touched:
             mode = .hold; held = nil; sawDown = false; fingersUpAt = nil
             cursor = CGEvent(source: nil)?.location
         case .declined:
-            if mode == .hold { replay = held; held = nil; mode = .pass }
+            if mode == .hold { replay = held; pressed = held?.location ?? pressed; held = nil; mode = .pass }
         case .began:
-            sawDown = held != nil
+            // app 已经收到了按下，后面的抬起却会被吞掉：先替它补上抬起，免得一直停在拖移状态。
+            letGo = pressed != nil && held == nil && CGEventSource.buttonState(.combinedSessionState, button: .left)
+            sawDown = held != nil || letGo
+            pressed = nil
             held = nil; mode = .swallow
         case .moved:
             break
@@ -78,12 +94,19 @@ final class MouseGate {
         let home = (event.isEnd && sawDown) ? cursor : nil
         lock.unlock()
         if let replay { post(replay) }
+        if letGo, let p = CGEvent(source: nil)?.location,
+           let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: p, mouseButton: .left) { post(up) }
         if let home { CGWarpMouseCursorPosition(home) }
     }
 
     private func post(_ e: CGEvent) {
         e.setIntegerValueField(.eventSourceUserData, value: Self.marker)
         e.post(tap: .cgSessionEventTap)
+    }
+
+    private func track(_ type: CGEventType, _ event: CGEvent) {
+        if type == .leftMouseDown { pressed = event.location }
+        if type == .leftMouseUp { pressed = nil }
     }
 
     private func handle(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
@@ -97,15 +120,16 @@ final class MouseGate {
         // 保险：触控板数据中断（如蓝牙断开）时，绝不能一直拦着鼠标。
         if mode != .pass, CFAbsoluteTimeGetCurrent() - lastFeed > 1.2 {
             mode = .pass
-            if let down = held, type != .leftMouseDown { held = nil; post(down); if let e = event.copy() { post(e) }; return nil }
+            if let down = held, type != .leftMouseDown { held = nil; pressed = type == .leftMouseUp ? nil : down.location; post(down); if let e = event.copy() { post(e) }; return nil }
             held = nil
         }
         switch mode {
         case .pass:
+            track(type, event)
             return pass
         case .hold:
             if type == .leftMouseDown { held = event.copy(); return nil }
-            guard let down = held else { return pass }
+            guard let down = held else { track(type, event); return pass }
             if type == .leftMouseUp {       // 三指点按得很快：补发按下，再放行抬起
                 held = nil; mode = .pass
                 post(down); 
@@ -114,9 +138,9 @@ final class MouseGate {
             return nil
         case .swallow:
             // 系统会在抬手后稍晚才补一个「鼠标抬起」，等到它或者超时为止。
-            if let t = fingersUpAt, CFAbsoluteTimeGetCurrent() - t > 1.2 { mode = .pass; return pass }
+            if let t = fingersUpAt, CFAbsoluteTimeGetCurrent() - t > 1.2 { mode = .pass; track(type, event); return pass }
             if type == .leftMouseDown {
-                if fingersUpAt != nil { mode = .pass; return pass }
+                if fingersUpAt != nil { mode = .pass; track(type, event); return pass }
                 sawDown = true
             }
             if type == .leftMouseUp, sawDown {

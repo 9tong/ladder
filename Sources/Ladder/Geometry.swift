@@ -32,6 +32,19 @@ enum WindowInfo {
     }
 
     static func frontApp(in screen: CGRect) -> String? {
-        frontPID(in: screen).flatMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier }
+        frontPID(in: screen).flatMap(NSRunningApplication.init(processIdentifier:)).flatMap(owner)
+    }
+
+    /// 有些 app 的窗口开在自带的辅助进程里（比如飞书的 Lark Helper），算作主 app 的窗口。
+    /// 只认框架和 Helpers 目录里的，像 Xcode 自带的模拟器这种独立 app 不受影响。
+    static func owner(of app: NSRunningApplication) -> String? {
+        guard let path = app.bundleURL?.path, let outer = hostPath(of: path) else { return app.bundleIdentifier }
+        return Bundle(path: outer)?.bundleIdentifier ?? app.bundleIdentifier
+    }
+
+    static func hostPath(of path: String) -> String? {
+        guard let r = path.range(of: ".app/Contents/"),
+              ["Frameworks/", "Helpers/"].contains(where: path[r.upperBound...].hasPrefix) else { return nil }
+        return String(path[..<r.lowerBound]) + ".app"
     }
 }
