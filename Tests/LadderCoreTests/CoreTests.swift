@@ -86,7 +86,7 @@ final class CoreTests: XCTestCase {
     func testLeftoverFingerDoesNotBlockTheNextSwipe() {
         let swipe = (0..<12).map { fingers(3, y: 0.3 + Double($0) * 0.015) }
         XCTAssertEqual(run(swipe + (0..<5).map { _ in fingers(1, y: 0.4) } + swipe).filter { $0 == .began }.count, 2)
-        XCTAssertEqual(run(swipe + (0..<15).map { _ in fingers(2, y: 0.4) } + swipe).filter { $0 == .began }.count, 2)
+        XCTAssertEqual(run(swipe + (0..<15).map { _ in fingers(2, y: 0.3) } + swipe).filter { $0 == .began }.count, 2)
     }
 
     /// 四指手势抬手时会经过三指、两指，不能误触发。
@@ -112,6 +112,52 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(run(rest + (0..<12).map { fingers(3, y: 0.4 + Double($0) * 0.015) + [thumb] }).contains(.began))
         // 拇指搁着、两指滚动，不是三指
         XCTAssertEqual(run(rest + (0..<20).map { fingers(2, y: 0.4 + Double($0) * 0.015) + [thumb] }), [])
+    }
+
+    // MARK: 手掌
+
+    func twoFingers(_ i: Int, from: Int = 0) -> [P] { fingers(2, x: 0.4, y: 0.4 + Double(max(0, i - from)) * 0.012) }
+
+    /// 手掌先搁在边缘，再两指滚动。
+    func testPalmAtEdgeWithTwoFingersIsNotASwipe() {
+        for palm in [P(id: 7, x: 0.97, y: 0.4), P(id: 7, x: 0.03, y: 0.3), P(id: 7, x: 0.5, y: 0.04)] {
+            for lead in [0, 5, 50] {
+                let ev = run((0..<(lead + 30)).map { i in (i >= lead ? twoFingers(i, from: lead) : []) + [palm] })
+                XCTAssertFalse(ev.contains(.began), "\(palm) \(lead)")
+            }
+        }
+    }
+
+    /// 手掌离手指很近、也不在边缘，但没有跟着动。
+    func testStillContactNextToMovingFingersIsNotASwipe() {
+        let ev = run((0..<30).map { twoFingers($0) + [P(id: 7, x: 0.62, y: 0.3)] })
+        XCTAssertEqual(ev, [.touched, .declined])
+    }
+
+    /// 滚动途中手掌才碰到，而且跟着手一起动。
+    func testPalmLandingDuringScrollIsNotASwipe() {
+        let ev = run((0..<40).map { i in twoFingers(i) + (i > 12 ? [P(id: 7, x: 0.62, y: 0.2 + Double(i) * 0.012)] : []) })
+        XCTAssertEqual(ev, [])
+    }
+
+    /// 贴边的大面积触点跟着手一起动。
+    func testLargeEdgeContactIsIgnored() {
+        let two = { (i: Int) in [P(id: 0, x: 0.7, y: 0.3 + Double(i) * 0.012, size: 8), P(id: 1, x: 0.8, y: 0.3 + Double(i) * 0.012, size: 8)] }
+        XCTAssertEqual(run((0..<20).map { i in two(i) + [P(id: 7, x: 0.94, y: 0.2 + Double(i) * 0.012, size: 20)] }), [])
+        // 手掌搭着，真正的三指照常识别
+        let three = { (i: Int) in two(i) + [P(id: 2, x: 0.6, y: 0.3 + Double(i) * 0.012, size: 8)] }
+        XCTAssertTrue(run((0..<20).map { i in three(i) + [P(id: 7, x: 0.94, y: 0.1, size: 20)] }).contains(.began))
+    }
+
+    /// 真正的三指：放下有先后，走得也有快有慢，张得比较开。
+    func testUnevenThreeFingerSwipeStillClimbs() {
+        let ev = run((0..<20).map { i in
+            let d = Double(i) * 0.012
+            var f = [P(id: 0, x: 0.35, y: 0.3 + d), P(id: 1, x: 0.5, y: 0.4 + d * 0.9)]
+            if i > 2 { f.append(P(id: 2, x: 0.68, y: 0.33 + d * 0.6)) }
+            return f
+        })
+        XCTAssertTrue(ev.contains(.began))
     }
 
     func climb(_ n: Int, at i: Int = 0) -> Climb { var c = Climb(); c.count = n; c.jump(to: i); return c }

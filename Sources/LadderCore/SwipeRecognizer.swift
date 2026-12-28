@@ -8,7 +8,8 @@ public struct SwipeRecognizer {
     public struct Point {
         public var id: Int
         public var x, y: Double     // 归一化坐标，y 向上
-        public init(id: Int = 0, x: Double, y: Double) { self.id = id; self.x = x; self.y = y }
+        public var size: Double     // 接触面的长径，手掌比指尖大得多
+        public init(id: Int = 0, x: Double, y: Double, size: Double = 0) { self.id = id; self.x = x; self.y = y; self.size = size }
     }
 
     public enum Event: Equatable {
@@ -25,7 +26,9 @@ public struct SwipeRecognizer {
     private var last: [Int: Point] = [:]                    // 上一帧的触点
     private var born: [Int: (t: Double, at: Point)] = [:]   // 每根手指何时、在哪里放下
     private var members: Set<Int> = []                      // 参与这次手势的三根手指
-    private var thumb: Int?                                 // 搁在板面下方不动的拇指，不算数
+    private var recent: [Int: [(t: Double, at: Point)]] = [:]   // 最近 0.1 秒的轨迹
+    private var walked: [Int: Double] = [:]                 // 手势开始以来每根手指各自的竖向位移
+    private var palms: Set<Int> = []                        // 手掌或搁着的拇指，抬起之前都不算手指
     private var startTime = 0.0
     private var dx = 0.0, dy = 0.0                          // 手势开始以来的位移
     private var origin = 0.0
@@ -66,15 +69,20 @@ public struct SwipeRecognizer {
         born = born.filter { ids.contains($0.key) }
         for p in touches where born[p.id] == nil { born[p.id] = (time, p) }
 
-        if state == .idle || state == .blocked { thumb = restingThumb(touches, time) }
-        let fingers = touches.filter { $0.id != thumb }
+        recent = recent.filter { ids.contains($0.key) }
+        for p in touches { recent[p.id] = (recent[p.id] ?? []).filter { time - $0.t <= 0.1 } + [(time, p)] }
+        palms.formIntersection(ids)
+        palms.formUnion(findPalms(touches, time))
+        let fingers = touches.filter { !palms.contains($0.id) }
         let n = fingers.count
 
         switch state {
         case .idle:
             if n > 3 { block("4+ fingers", time); return nil }
-            guard n == 3 else { return nil }
+            guard n == 3, !isTwoFingersAndPalm(fingers) else { return nil }
             startTime = time; dx = 0; dy = 0
+            walked = Dictionary(uniqueKeysWithValues: fingers.map { ($0.id, 0) })
+            if isScrolling(fingers, time) { block("scrolling", time); return nil }
             guard allowed() else { block("not allowed here", time); return nil }
             state = .pending
             members = Set(fingers.map(\.id))
@@ -87,7 +95,7 @@ public struct SwipeRecognizer {
             if n > m { block("4+ fingers", time); return .declined }
             if m < 3 {
                 // 扫得极快：还没过观察期手指就抬起了，但已经明显竖着移动过。
-                if abs(dy) > slop, abs(dy) > 1.4 * abs(dx), time > startTime {
+                if abs(dy) > slop, abs(dy) > 1.4 * abs(dx), time > startTime, straggler() == nil {
                     flick = dy / (time - startTime)
                     release(m, "fast flick", time)
                     return nil
@@ -99,7 +107,14 @@ public struct SwipeRecognizer {
             samples.append((time, dy))
             let age = time - startTime
             let vertical = abs(dy) > 1.4 * abs(dx)
-            if age > settleTime, abs(dy) > slop, vertical {
+            if let still = straggler() {
+                // 两根手指在滑，第三个触点没跟上：是手掌搁在板面上，两指滚动而已。
+                if abs(dy) > slop {
+                    palms.insert(still)
+                    block("palm", time)
+                    return .declined
+                }
+            } else if age > settleTime, abs(dy) > slop, vertical {
                 state = .tracking
                 origin = dy         // 从识别的那一刻起跟手，避免起步时跳一下
                 return .began
@@ -149,6 +164,10 @@ public struct SwipeRecognizer {
             dx += moved.map(\.0).reduce(0, +) / Double(moved.count)
             dy += moved.map(\.1).reduce(0, +) / Double(moved.count)
         }
+        // 刚放下（或漏掉后回来）的手指从平均位置算起，不因为晚到而被当成没跟上。
+        for p in here {
+            if let q = last[p.id], let w = walked[p.id] { walked[p.id] = w + p.y - q.y } else { walked[p.id] = dy }
+        }
         return here.count
     }
 
@@ -167,6 +186,10 @@ public struct SwipeRecognizer {
 
     private mutating func explain(_ why: String, _ time: Double) {
         note = String(format: "%@ %.0fms dx=%.3f dy=%.3f", why, (time - startTime) * 1000, dx, dy)
+        // 每个触点：位置、大小、各自走了多远。
+        for p in last.values.sorted(by: { $0.x < $1.x }) {
+            note += String(format: " [%.2f,%.2f s%.1f %+.3f]", p.x, p.y, p.size, walked[p.id] ?? 0)
+        }
     }
 
     /// 还在朝同一个方向慢慢移动，而不是停住了。
@@ -175,15 +198,51 @@ public struct SwipeRecognizer {
         return (dy - before.y) * (dy > 0 ? 1 : -1) > 0.002
     }
 
-    /// 很多人习惯把拇指搁在触控板下沿：放了一阵、几乎没动、又明显低于其他手指的那个触点。
-    private func restingThumb(_ touches: [Point], _ time: Double) -> Int? {
-        guard touches.count >= 2 else { return nil }
-        let sorted = touches.sorted { $0.y < $1.y }
-        let low = sorted[0]
-        guard let b = born[low.id], time - b.t > 0.3, low.y < 0.3, sorted[1].y - low.y > 0.2,
-              abs(low.x - b.at.x) < 0.02, abs(low.y - b.at.y) < 0.02 else { return nil }
-        return low.id
+    // MARK: 手掌
+
+    /// 触控板大约 1.6 倍宽，换算成同一把尺子再比距离（单位是板面高度）。
+    private func distance(_ a: Point, _ b: Point) -> Double { hypot((a.x - b.x) * 1.6, a.y - b.y) }
+
+    private func isAtEdge(_ p: Point) -> Bool { p.x < 0.1 || p.x > 0.9 || p.y < 0.12 }
+
+    /// 肯定不是手指的触点：贴着边、面积大得多的手掌，或者搁在一旁好一阵没动的拇指、手掌。
+    private func findPalms(_ touches: [Point], _ time: Double) -> [Int] {
+        guard touches.count >= 2 else { return [] }
+        let busy = state == .pending || state == .tracking
+        return touches.filter { p in
+            if palms.contains(p.id) || (busy && members.contains(p.id)) { return false }
+            let others = touches.filter { $0.id != p.id && !palms.contains($0.id) }
+            guard !others.isEmpty else { return false }
+            let sizes = others.map(\.size).sorted()
+            if isAtEdge(p), sizes[0] > 0, p.size > 1.7 * sizes[sizes.count / 2] { return true }
+            guard let b = born[p.id], time - b.t > 0.3, abs(p.x - b.at.x) < 0.02, abs(p.y - b.at.y) < 0.02 else { return false }
+            let below = p.y < 0.3 && others.allSatisfy { $0.y - p.y > 0.2 }
+            return below || (isAtEdge(p) && others.allSatisfy { distance($0, p) > 0.4 })
+        }.map(\.id)
     }
+
+    /// 三个触点里有一个离得很远：同一只手并排的三根手指不会这样，是两指加手掌。
+    private func isTwoFingersAndPalm(_ three: [Point]) -> Bool {
+        three.contains { p in
+            let near = three.filter { $0.id != p.id }.map { distance($0, p) }.min() ?? 0
+            return near > (isAtEdge(p) ? 0.4 : 0.6)
+        }
+    }
+
+    /// 两指正滚动着，第三个触点才出现：继续当作滚动。
+    private func isScrolling(_ three: [Point], _ time: Double) -> Bool {
+        three.filter { p in
+            guard let first = recent[p.id]?.first, time - first.t > 0.06 else { return false }
+            return hypot(p.x - first.at.x, p.y - first.at.y) > 0.012
+        }.count >= 2
+    }
+
+    /// 没有跟着其他手指一起移动的那个触点。
+    private func straggler() -> Int? {
+        members.min { along($0) < along($1) }.flatMap { along($0) < 0.35 * abs(dy) ? $0 : nil }
+    }
+
+    private func along(_ id: Int) -> Double { (walked[id] ?? 0) * (dy < 0 ? -1 : 1) }
 
     private func velocity(at now: Double) -> Double {
         guard let last = samples.last, now - last.t < 0.08 else { return 0 }

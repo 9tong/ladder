@@ -103,7 +103,7 @@ final class Trackpad {
     }
 
     private func frame(_ device: Device, _ data: UnsafeRawPointer?, _ count: Int, _ time: Double) {
-        // 每个触点 96 字节：16 = 编号，20 = 状态，32/36 = 归一化坐标。状态 3、4 表示手指按在板面上。
+        // 每个触点 96 字节：16 = 编号，20 = 状态，32/36 = 归一化坐标，60 = 长径。状态 3、4 表示手指按在板面上。
         var points: [SwipeRecognizer.Point] = []
         if let data {
             for i in 0..<min(count, 16) {
@@ -112,7 +112,8 @@ final class Trackpad {
                 guard state == 3 || state == 4 else { continue }
                 points.append(.init(id: Int(t.loadUnaligned(fromByteOffset: 16, as: Int32.self)),
                                     x: Double(t.loadUnaligned(fromByteOffset: 32, as: Float.self)),
-                                    y: Double(t.loadUnaligned(fromByteOffset: 36, as: Float.self))))
+                                    y: Double(t.loadUnaligned(fromByteOffset: 36, as: Float.self)),
+                                    size: Double(t.loadUnaligned(fromByteOffset: 60, as: Float.self))))
             }
         }
         lock.lock()
@@ -133,7 +134,7 @@ final class Trackpad {
         }
         lock.unlock()
         if changed { let n = points.count; DispatchQueue.main.async { self.onFingers?(n) } }
-        if events.isEmpty, note != before, note.hasPrefix("not allowed") { log.notice("gesture ignored: \(note, privacy: .public)") }
+        if events.isEmpty, note != before, note.hasPrefix("not allowed") || note.hasPrefix("scrolling") { log.notice("gesture ignored: \(note, privacy: .public)") }
         for event in events {
             switch event {
             case .moved: break
