@@ -12,8 +12,25 @@ final class RailState: ObservableObject {
     @Published var onLeft = false
 }
 
+/// 只在编辑分组（要用搜索框）时接收键盘。
+/// 面板一直在屏幕上，平时若也能接收键盘，系统会在 Ladder 启动、关闭设置窗口等时候把键盘交给这个看不见的面板，用户就打不了字。
 private final class KeyPanel: NSPanel {
-    override var canBecomeKey: Bool { true }
+    var wantsKeyboard = false {
+        didSet {
+            guard wantsKeyboard != oldValue else { return }
+            if wantsKeyboard { makeKey() } else if isKeyWindow {
+                // 没有“交还键盘”的接口：移出屏幕再放回来，系统就会把键盘还给最前面的 app。
+                orderOut(nil)
+                orderFrontRegardless()
+            }
+        }
+    }
+    override var canBecomeKey: Bool { wantsKeyboard }
+}
+
+/// 面板不接收键盘时，第一下点按也要生效。
+private final class RailHost: NSHostingView<RailView> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 /// 贴在屏幕边缘的分组。平时隐藏，指针碰到边缘或切换时浮现。
@@ -24,6 +41,9 @@ final class RailPanel {
     private let controller: Controller
     private let panel: KeyPanel
     private var monitors: [Any] = []
+    private var watching: AnyCancellable?
+    private var opened = Date.distantPast
+    private var activation: NSObjectProtocol?
     private var dwell: Date?
     private var pinnedUntil = Date.distantPast
     private var timer: Timer?
@@ -41,7 +61,7 @@ final class RailPanel {
         panel.isReleasedWhenClosed = false
         panel.animationBehavior = .none
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
-        let host = NSHostingView(rootView: RailView(controller: controller, state: state, settings: { [weak self] in self?.hide(); controller.hub.onSettings() }))
+        let host = RailHost(rootView: RailView(controller: controller, state: state, settings: { [weak self] in self?.hide(); controller.hub.onSettings() }))
         host.wantsLayer = true
         panel.contentView = host
         controller.onSwipe = { [weak self] in self?.show(for: 0.9) }
@@ -51,6 +71,17 @@ final class RailPanel {
         panel.ignoresMouseEvents = true
         panel.orderFrontRegardless()
         Spaces.pinAboveSpaces(panel.windowNumber)     // 和动画层同一层，才不会被它盖住
+
+        watching = state.$picking.removeDuplicates().sink { [weak self] on in self?.panel.wantsKeyboard = on }
+        // 编辑分组时用 ⌘Tab 换了 app：收起分组，把键盘让给新的 app。点分组里的图标切换，或刚从设置窗口过来时不收。
+        activation = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] n in
+            let pid = (n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier
+            MainActor.assumeIsolated {
+                guard let self, pid != getpid(), self.state.picking, !self.controller.stage.isPresented,
+                      Date().timeIntervalSince(self.opened) > 0.6 else { return }
+                self.hide()
+            }
+        }
 
         let events: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
         if let m = NSEvent.addGlobalMonitorForEvents(matching: events, handler: { [weak self] e in
@@ -86,14 +117,16 @@ final class RailPanel {
 
     func openPicker() {
         show(for: 2)
+        opened = Date()
         controller.isEditing = true
         state.picking = true
-        panel.makeKey()
     }
 
     func close() {
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
+        watching = nil
+        if let activation { NSWorkspace.shared.notificationCenter.removeObserver(activation) }
         timer?.invalidate()
         panel.close()
     }

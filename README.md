@@ -61,6 +61,8 @@ The build script signs with a self-signed certificate named "Ladder Local Signin
 
 **Settings.** Open Ladder again, right-click the group at the side of the screen, or use the menu bar icon.
 
+**Open at Login.** Turn it on in Settings > General, and Ladder starts quietly in the background when you log in to your Mac. It's off by default.
+
 **Works with three-finger drag.** Swipe vertically as soon as your fingers land to switch apps. A slow start is fine too. Pause for about 0.3 seconds first, or move sideways, and it's a normal drag. A palm or thumb resting on the trackpad doesn't count as a finger.
 
 When you remove an app from a group, its window returns to its original size, as long as Ladder hasn't been restarted since.

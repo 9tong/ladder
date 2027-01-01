@@ -1,10 +1,11 @@
 import AppKit
 import Combine
+import ServiceManagement
 import SwiftUI
 import LadderCore
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case ladders = "分组", gestures = "手势", permissions = "权限"
+    case ladders = "分组", gestures = "手势", permissions = "权限", general = "通用"
     var id: Self { self }
     var title: String { tr(rawValue) }
 }
@@ -16,6 +17,8 @@ struct SettingsView: View {
     @State private var pane: SettingsPane?
     @State private var trusted = WindowControl.trusted
     @State private var recording = Snapshots.permitted
+    @State private var login = LoginItem.status
+    @State private var loginError: String?
     @State private var asked = false
     @State private var askedRecording = false
     @State private var deleting: Ladder?
@@ -55,6 +58,7 @@ struct SettingsView: View {
                 case .ladders: ladders
                 case .gestures: gestures
                 case .permissions: permissions
+                case .general: general
                 }
             }
             .formStyle(.grouped)
@@ -77,6 +81,7 @@ struct SettingsView: View {
             Button(tr("取消"), role: .cancel) {}
         } message: { _ in Text(tr("分组里的 App 不受影响。")) }
         .onReceive(timer) { _ in
+            if pane == .general { refreshLogin() }
             let t = WindowControl.trusted, r = Snapshots.permitted
             if t != trusted || r != recording { trusted = t; recording = r; hub.permissionsChanged() }
         }
@@ -87,6 +92,7 @@ struct SettingsView: View {
         case .ladders: Image(nsImage: Glyph.mark)
         case .gestures: Image(systemName: "hand.draw")
         case .permissions: Image(systemName: "lock")
+        case .general: Image(systemName: "gearshape")
         }
     }
 
@@ -224,6 +230,31 @@ struct SettingsView: View {
                 }
             }
         }
+    }
+
+    // MARK: 通用
+
+    private var general: some View {
+        Form {
+            Section {
+                Toggle(isOn: Binding(get: { login == .enabled || login == .requiresApproval }, set: { on in
+                    loginError = LoginItem.set(on)
+                    refreshLogin()
+                })) { row(tr("登录时打开"), tr("登录 Mac 后自动在后台运行，不弹出窗口。")) }
+                if login == .requiresApproval {
+                    note(tr("还需要在“系统设置”的“登录项”里允许 Ladder。"), tr("前往设置")) { SMAppService.openSystemSettingsLoginItems() }
+                } else if let loginError {
+                    Text(tr("未能更改：%@", loginError)).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .onAppear(perform: refreshLogin)
+    }
+
+    /// 用户可能在“系统设置”里改过。
+    private func refreshLogin() {
+        let s = LoginItem.status
+        if s != login { login = s }
     }
 
     private func askAccessibility() {
